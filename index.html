@@ -8,15 +8,15 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="SIGNAL // SEVER — Intercept the synth. Save the wallet.">
 <meta property="og:description" content="12 signals. 12 seconds each. A $10,000 vault. Can you sever the AI scams without blocking real alerts? Built for poidh bounty #1586: https://poidh.xyz/base/bounty/1586">
-<meta property="og:url" content="https://poidh.xyz/base/bounty/1586">
-<meta property="og:image" content="og.png">
+<meta property="og:url" content="https://dobleh950.github.io/signal-sever/">
+<meta property="og:image" content="https://dobleh950.github.io/signal-sever/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="SIGNAL // SEVER — AI scam firewall game, built for poidh bounty 1586">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SIGNAL // SEVER">
 <meta name="twitter:description" content="Intercept the synth. Save the wallet. A mobile AI-scam triage game built for poidh bounty #1586.">
-<meta name="twitter:image" content="og.png">
+<meta name="twitter:image" content="https://dobleh950.github.io/signal-sever/og.png">
 <meta name="theme-color" content="#06080D">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2306080D'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2300F0FF' stroke-width='5'/%3E%3Cpath d='M12 52 L52 12' stroke='%23FF2A5F' stroke-width='6'/%3E%3C/svg%3E">
 <style>
@@ -464,6 +464,7 @@ function startGame(){
   order=shuffle(SCENARIOS); idx=0; vault=10000; trust=100; falsePos=0;
   severed=0; passedLegit=0; correct=0; probesUsed=0; probesCorrect=0; reactions=[];
   $("startOverlay").classList.remove("show"); $("endOverlay").classList.remove("show");
+  $("btnShare").textContent="⇪ SHARE DOSSIER";
   playing=true; nextWave();
 }
 function nextWave(){
@@ -480,7 +481,8 @@ function nextWave(){
   $("probeVerdict").textContent=""; $("probeVerdict").className="";
   const clue=$("clueLayer");
   clue.className=cur.isScam?"bad":"good";
-  clue.style.left=cur.clueX+"%"; clue.style.top=cur.clueY+"%";
+  const safeX=Math.min(58,Math.max(42,cur.clueX));
+  clue.style.left=safeX+"%"; clue.style.top=cur.clueY+"%";
   $("clueText").textContent=cur.clue;
   const an=$("anomaly"); an.className=""; an.style.left=cur.clueX+"%"; an.style.top=cur.clueY+"%";
   $("btnSever").disabled=false; $("btnPass").disabled=false; $("btnProbe").disabled=false;
@@ -495,6 +497,7 @@ function timerLoop(){
   $("timerBar").style.width=(remain/WAVE_MS*100)+"%";
   $("timerText").textContent="⏱ "+(remain/1000).toFixed(1)+"s — DECIDE";
   $("timerWrap").classList.toggle("panic",remain<3000);
+  if(!probedThisWave && remain<1150) $("btnProbe").disabled=true;
   const sec=Math.ceil(remain/1000);
   if(remain<3200 && sec!==lastTickSec && remain>0){ lastTickSec=sec; sfx.tick(); }
   if(remain<=0){ resolve("timeout"); return; }
@@ -552,12 +555,14 @@ function resolve(action){
     $("verdictDelta").innerHTML=delta;
     $("verdictBody").textContent=(cur.isScam?"This was a SCAM. ":"This was LEGIT. ")+cur.explain;
     $("flagList").innerHTML=cur.flags.map(f=>"<li>"+f+"</li>").join("");
-    $("btnNext").textContent=(idx+1>=order.length)?"SEE THREAT DOSSIER ▶":"NEXT SIGNAL ▶";
+    $("btnNext").textContent=(idx+1>=order.length||vault<=0||trust<=0)?"SEE THREAT DOSSIER ▶":"NEXT SIGNAL ▶";
     $("verdictOverlay").classList.add("show");
   },520);
 }
 $("btnNext").addEventListener("click",()=>{
-  $("verdictOverlay").classList.remove("show"); idx++; nextWave();
+  $("verdictOverlay").classList.remove("show");
+  if(vault<=0||trust<=0){ endGame(); return; }
+  idx++; nextWave();
 });
 
 /* ================= SCORING / END ================= */
@@ -567,11 +572,12 @@ function scoreParts(){
   const probeAcc=probesUsed?probesCorrect/probesUsed:0;
   const probePts=Math.round(probeAcc*500);
   const fpPts=falsePos*1500;
-  const total=Math.max(0,vault+speedBonus+probePts-fpPts);
-  return {avgReaction,speedBonus,probeAcc,probePts,fpPts,total};
+  const trustPts=Math.round(trust*10); /* remaining trust integrity: max +1,000 */
+  const total=Math.max(0,vault+speedBonus+probePts+trustPts-fpPts);
+  return {avgReaction,speedBonus,probeAcc,probePts,fpPts,trustPts,total};
 }
 function rankFor(total){
-  if(vault<=0) return ["COMPROMISED","#FF2A5F"];
+  if(vault<=0||trust<=0) return ["COMPROMISED","#FF2A5F"];
   if(total>=11200&&correct>=11) return ["S-TIER SENTINEL","#22FF88"];
   if(total>=9800) return ["A-TIER FIREWALL","#00F0FF"];
   if(total>=8200) return ["B-TIER OPERATOR","#00F0FF"];
@@ -590,6 +596,7 @@ function endGame(){
     `Avg reaction (${reactions.length?(s.avgReaction/1000).toFixed(1)+"s":"—"}) speed bonus <span>+${s.speedBonus}</span><br>`+
     `Probe accuracy ${probesUsed?Math.round(s.probeAcc*100)+"% ("+probesCorrect+"/"+probesUsed+")":"unused"} × 500 <span>+${s.probePts}</span><br>`+
     `False positives × 1,500 <span>−${s.fpPts.toLocaleString("en-US")}</span><br>`+
+    `Trust integrity ${trust}% × 10 <span>+${s.trustPts}</span><br>`+
     `Threats severed <span>${severed}/9</span> · Real passed <span>${passedLegit}/3</span> · Trust <span>${trust}%</span>`;
   drawDossier(s,rank,color);
   $("endOverlay").classList.add("show");
